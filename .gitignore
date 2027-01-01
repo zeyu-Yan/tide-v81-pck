@@ -8,3 +8,4 @@
 !/tests/test_pck.py
 !/tide_v81/
 !/tide_v81/*.py
+!/.gitattributes
