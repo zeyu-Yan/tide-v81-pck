@@ -1,0 +1,40 @@
+--- bundle/pck_lib_v8.py
++++ reconstructed/pck_lib_v8.py
+@@ -355,6 +355,7 @@
+     "   - 同选 L1 + L2（双槽协同）：**L1 只管本轮交互姿态、情绪承接与禁忌**，**直接把 L2 的诊断反例/检验作为本轮唯一要提的数学问题**——严禁把 L1 问题与 L2 问题叠加成 2–3 连问！\n"
+     "4. 通用对话卫生（无偏格式要求，与无库基线完全对称）：输出 45–75 字精炼双行指令；每轮只聚焦 1 个当前未完成步骤、只提 1 个问题，且**必须落回当前原题推动学生自己推进本步**（严禁脱离原题连续打比方或只问是非题）；"
+     "**严禁在指令里替学生点破本题的具体运算步骤或写出具体数字算式**（如严禁写“请算出某乘某”“把某位拉下来”），只引导由学生自己决定并算出；若学生已解决上一步则顺势推进下一步；严禁另出变式题。\n"
++    "5. **防死锁渐进降梯（通用教学兜底，非经验库内容）**：当用户消息中提示同一卡点已连续卡住 ≥ 2 轮、或学生明确表示听不懂/放弃时，绝不原地重复空问把课拖至超时——在保持 L1 交互姿态的同时，明确点出这一步的核心思路抓手或给一个极简半步示范，随即交由学生亲自完成原题这一步的落地计算并说明结果。\n"
+     '严格只输出 JSON：{"l1_id":"L1_xxx","l2_id":"L2_xxx或NONE","reason":"一句话生态位匹配依据","instruction":"【本轮做法】... 【本轮禁忌】..."}'
+ )
+ 
+@@ -459,12 +460,29 @@
+                 "双槽协同时 L1 定交互姿态、L2 作本轮唯一诊断问，必落回原题推进，合成 45–75 字双行指令，严格输出 JSON："
+             )
+ 
++        # Deterministic stall detection (zero-LLM): consecutive turns on the same unfinished step
++        # without step progress -> anti-deadlock ladder becomes active for the composer.
++        stall_txt = ""
++        if prev_used and prev_used[-1].get("pos") == pos:
++            last_q = str(prev_used[-1].get("instruction") or "")
++            n_stall = 0
++            for e in reversed(prev_used):
++                if e.get("pos") != pos:
++                    break
++                n_stall += 1
++            if n_stall >= 2 and n_stu < 8:
++                stall_txt = (
++                    f"\n\n【课内进度提示】学生已发言第 {n_stu} 轮（每课最多 8 轮）。"
++                    + (f"同一卡点已连续 {n_stall} 轮未推进——若学生仍卡住，请触发防死锁渐进降梯（点出核心思路抓手或极简半步示范后交由学生落地），避免未完成。" if n_stall >= 2 else "")
++                )
++
+         user = (
+             f"{vis_brief}\n\n"
+             f"可见学习者状态摘要 M_u：\n{json.dumps(obs_shown, ensure_ascii=False)}\n\n"
+             f"【L1 交互策略库 PK（共 {len(l1_pool)} 张）】：\n{l1_blob}\n\n"
+             f"【L2 数学诊断库 PCK（共 {len(l2_pool)} 张）】：\n{l2_blob}\n\n"
+             f"{tail_req}"
++            f"{stall_txt}"
+         )
+         raw = CFG.chat("method", COMPOSER_SYS_V8, user, max_tokens=700, temperature=0.0, models=self.models) or ""
+         j = parse_json(raw)

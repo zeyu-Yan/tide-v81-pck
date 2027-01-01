@@ -1,0 +1,18 @@
+--- reconstructed/pck_lib_v8.py
++++ once/pck_lib_v8.py
+@@ -411,13 +411,13 @@
+         l1_pool = [c for c in pool if c.get("layer") == "strategy"]
+         l2_pool = [] if self.ablate == "l1_only" else [c for c in pool if c.get("layer") == "pck"]
+ 
+-        # Episodic anti-looping: each L2 card fires at most twice per visit
++        # Use a given L2 card at most once per visit. Other L2 cards remain eligible.
+         prev_used = [e for e in self.log if e.get("pos") == pos]
+         if l2_pool and prev_used and self.ablate != "random_card":
+             l2_used_cnt = collections.Counter(
+                 e.get("l2_id") for e in prev_used if e.get("l2_id") and e.get("l2_id") != "NONE"
+             )
+-            l2_pool = [c for c in l2_pool if l2_used_cnt[c["id"]] < 2]
++            l2_pool = [c for c in l2_pool if l2_used_cnt[c["id"]] < 1]
+ 
+         # Honest random_card ablation: deterministic hash over question + pos + turn, FORBIDS `NONE` escape!
+         forced_random = self.ablate == "random_card"
